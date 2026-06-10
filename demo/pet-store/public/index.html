@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pet Store Demo</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <section class="login-panel" id="loginPanel">
+        <h1>Pet Store</h1>
+        <form id="loginForm">
+          <label>
+            Username
+            <input id="username" name="username" autocomplete="username" value="manager">
+          </label>
+          <label>
+            Password
+            <input id="password" name="password" type="password" autocomplete="current-password" value="secret">
+          </label>
+          <button type="submit">Sign in</button>
+          <p class="error" id="loginError" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="workspace hidden" id="workspace">
+        <header>
+          <div>
+            <p class="eyebrow">Inventory</p>
+            <h1>Pet Store</h1>
+          </div>
+          <span id="sessionUser"></span>
+        </header>
+
+        <form class="pet-form" id="petForm">
+          <input type="hidden" id="petId">
+          <label>
+            Name
+            <input id="petName" required>
+          </label>
+          <label>
+            Species
+            <input id="petSpecies" required>
+          </label>
+          <label>
+            Status
+            <select id="petStatus">
+              <option>available</option>
+              <option>pending</option>
+              <option>sold</option>
+            </select>
+          </label>
+          <button id="savePet" type="submit">Add pet</button>
+          <button id="cancelEdit" type="button" class="secondary hidden">Cancel</button>
+        </form>
+
+        <div class="toolbar">
+          <button id="refreshPets" type="button" class="secondary">Refresh</button>
+          <span id="petCount"></span>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Species</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="petRows"></tbody>
+        </table>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

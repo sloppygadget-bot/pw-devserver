@@ -1,7 +1,7 @@
 {
   "name": "pw-devserver",
   "version": "0.0.1",
-  "description": "sloppy devserver ",
+  "description": "Whistle + Playwright devserver for routing browser traffic to user-owned mocks",
   "homepage": "https://github.com/sloppygadget-bot/pw-devserver#readme",
   "bugs": {
     "url": "https://github.com/sloppygadget-bot/pw-devserver/issues"
@@ -14,7 +14,33 @@
   "author": "pengxie",
   "type": "commonjs",
   "main": "index.js",
+  "bin": {
+    "pw-devserver": "./bin/pw-devserver.js"
+  },
+  "files": [
+    "bin/",
+    "doc/",
+    "devserver.config.js",
+    "index.js",
+    "playwright-client/",
+    "src/"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node ./bin/pw-devserver.js start",
+    "rules:compile": "node ./bin/pw-devserver.js rules compile",
+    "rules:apply": "node ./bin/pw-devserver.js rules apply",
+    "doctor": "node ./bin/pw-devserver.js doctor",
+    "demo:e2e": "node demo/pet-store/tests/pet-crud.spec.js",
+    "test:site-routing": "node test/site-routing.test.js",
+    "test": "node test/rules.test.js && node test/devserver.test.js && node test/traffic.test.js && node test/cli.test.js"
+  },
+  "dependencies": {
+    "playwright": "^1.44.0",
+    "ssh2": "^1.17.0",
+    "whistle": "^2.9.94"
+  },
+  "devDependencies": {
+    "express": "^4.18.3",
+    "sql.js": "^1.14.1"
   }
 }

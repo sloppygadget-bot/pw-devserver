@@ -1,40 +1,172 @@
-# Midway: Debugging Proxy & E2E Mocking Platform
+# pw-devserver
 
-Midway is a powerful debugging proxy, end-to-end (E2E) testing, and data mocking platform built on top of **Whistle**, **Playwright**, and **Express.js**.
+`pw-devserver` is a debugging devserver for Playwright browser traffic. It combines:
 
-It provides developers and QA engineers with a seamless way to intercept, modify, inspect, and mock HTTP/HTTPS/WebSocket traffic during development and automated testing.
+- **Whistle**: proxy engine and debugging GUI.
+- **Rule generation**: config-driven Whistle rules for routing and debugging.
+- **Playwright**: launch options configured to send browser traffic through Whistle.
 
-## Tech Stack
+Users run their own mock servers. `pw-devserver` does not serve mock responses in core; it routes matching browser traffic to whichever HTTP service the user provides.
 
-- **Proxy Engine**: [Whistle](https://github.com/avwo/whistle) - A Node-based multi-platform web debugging tool.
-- **Control & Mock Server**: [Express.js](https://expressjs.com/) - Provides dynamic mock management, REST APIs, and a dashboard control plane.
-- **E2E Automation**: [Playwright](https://playwright.dev/) - Modern end-to-end testing framework configured to route all traffic through the Whistle proxy with automated mock states.
+## Install
 
-## Key Features
-
-1. **E2E Testing with Proxy Routing**: Easily route Playwright browser instances through Whistle to inspect headers, simulate network latencies, or inject custom failure codes.
-2. **Dynamic Mocking & Data Overrides**: Programmatically swap out API responses on-the-fly via an Express control server that manages Whistle's ruleset dynamically.
-3. **HTTPS Interception & Decryption**: Complete SSL decryption capabilities for deep packet inspection.
-4. **WebSocket Interception**: Inspect and modify real-time WebSocket frames.
-5. **Zero-Config Environments**: Easily spawn temporary, isolated proxy/mock instances for CI/CD pipelines.
-
-## Project Structure
-
-```text
-midway/
-├── README.md           # Project overview and documentation
-├── package.json        # Project dependencies and scripts
-├── src/
-│   ├── proxy.js        # Whistle proxy programmatical runner/manager
-│   ├── server.js       # Express control plane & Mock API server
-│   └── rules/          # Predefined Whistle proxy rules
-├── tests/
-│   ├── e2e/            # Playwright end-to-end tests
-│   └── play-mock.spec.js # Example spec demonstrating mocked proxy testing
-└── config/
-    └── certs/          # Root CA certificates for Whistle SSL decryption
+```bash
+npm install
 ```
 
-## Getting Started
+## Config
 
-*(Detailed installation and usage instructions will be added as the implementation progresses.)*
+The default config file is `devserver.config.js`.
+
+```js
+module.exports = {
+  whistle: {
+    host: '127.0.0.1',
+    port: 8899,
+    ruleName: 'pw-devserver.generated'
+  },
+  playwright: {
+    browser: 'chromium',
+    headed: true
+  },
+  mocks: [],
+  sites: {
+    product: {
+      hosts: ['product.local.test', 'www.product.local.test'],
+      api: 'http://127.0.0.1:8080',
+      apiPrefixes: ['/api/', '/graphql'],
+      fallback: 'api',
+      apps: {
+        '/login/': {
+          name: 'login',
+          gui: 'http://127.0.0.1:5173',
+          assets: ['/static/', '/ui/', '/@vite/', '/src/'],
+          entries: ['/', '/resetpassword']
+        },
+        '/portal/': {
+          name: 'portal',
+          gui: 'http://127.0.0.1:5174',
+          assets: ['/static/', '/ui/', '/@vite/', '/src/'],
+          entries: ['/']
+        }
+      }
+    }
+  },
+  rules: [
+    {
+      name: 'example-users',
+      match: '/^https?:\\/\\/api\\.example\\.com\\/(v1\\/users.*)$/',
+      operations: [
+        'http://127.0.0.1:3101/$1'
+      ]
+    }
+  ],
+  rawRules: []
+};
+```
+
+`sites` is the preferred high-level interface for browser-facing domains. A site can be keyed directly by host, or can declare `hosts` aliases. Site-level `apiPrefixes` route to the API server. `apps` route path-mounted GUI apps by app path key; app `assets`, `entries`, and catch-all rules are scoped under that path. `fallback` may be `gui`, `api`, or a target URL.
+
+`rules` is the lower-level escape hatch. Each rule compiles to Whistle syntax using `match`, `operations`, `lineProps`, and `filters`.
+
+`mockserver` is only needed for legacy `mocks` configs. Legacy mock entries compile to rules that route matching traffic to `mockserver.host` / `mockserver.port`, but `pw-devserver` does not start that mock server.
+
+## CLI
+
+```bash
+npm start
+npm run rules:compile
+npm run rules:apply
+npm run doctor
+npm run demo:e2e
+```
+
+Direct CLI usage:
+
+```bash
+pw-devserver start --config devserver.config.js --launch
+pw-devserver rules compile --config devserver.config.js
+pw-devserver rules apply --config devserver.config.js
+pw-devserver traffic baseline --config devserver.config.js
+pw-devserver traffic fetch --config devserver.config.js --since <id>
+pw-devserver traffic capture --config devserver.config.js -- npm run demo:e2e
+pw-devserver traffic capture --config devserver.config.js --output /tmp/pw-traffic.json -- npm run demo:e2e
+pw-devserver agent guide
+pw-devserver doctor --config devserver.config.js
+```
+
+Help:
+
+```bash
+pw-devserver --help
+pw-devserver traffic capture --help
+```
+
+`start` starts or connects to Whistle, applies generated rules, and optionally launches Playwright when `--launch` is passed.
+
+`traffic` commands read Whistle's captured network sessions through `/cgi-bin/get-data`. They return normalized sessions with sensitive headers redacted by default, plus raw Whistle rows when `--raw` is passed.
+
+`agent guide` prints machine-readable JSON for client app AI agents. It describes the site-routing setup workflow, preferred `sites` config shape, commands to run, and Whistle traffic verification contract.
+
+## Demo E2E
+
+The pet store demo lives in `demo/pet-store`.
+
+- The browser opens the real local demo site.
+- `POST /api/login` is served by the demo app and backed by a SQLite database through `sql.js`.
+- Pet CRUD calls target the fake domain `http://pet.store/api/pets`.
+- The demo starts its own Express pet mock server on `127.0.0.1:33101`.
+- `pw-devserver` starts Whistle, applies a rule for `pet.store`, and routes CRUD calls to the demo-owned mock server.
+
+Run it with:
+
+```bash
+npm run demo:e2e
+```
+
+The spec records a Playwright trace at `demo/pet-store/test-results/trace.zip`.
+
+## Programmatic API
+
+```js
+const { createDevServer } = require('pw-devserver');
+const config = require('./devserver.config');
+
+module.exports = async function globalSetup() {
+  const devserver = createDevServer(config);
+  await devserver.start();
+
+  process.env.PW_DEVSERVER_PROXY =
+    devserver.createPlaywrightLaunchOptions().proxy.server;
+
+  return async () => {
+    await devserver.stop();
+  };
+};
+```
+
+Exports:
+
+- `createDevServer(config)`
+- `compileRules(config)`
+- `applyRules(config, rulesText)`
+- `createPlaywrightLaunchOptions(config)`
+- `getTraffic(config, options)`
+- `startTrafficRecording(config, options)`
+- `findTraffic(sessions, matcher)`
+- `loadConfig(configPath)`
+- `withDefaults(config)`
+
+## Whistle Rule Apply
+
+Generated rules are applied to Whistle with:
+
+```txt
+POST http://<whistleHost>:<whistlePort>/cgi-bin/rules/add
+```
+
+The managed rule group defaults to `pw-devserver.generated`. Re-running apply updates that group and selects it.
+
+## Security
+
+Token files such as `gittoken*` are ignored by Git. Do not hardcode credentials in config or source files; use environment variables or local-only ignored files.

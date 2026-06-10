@@ -7,6 +7,16 @@ async function startRemoteServer() {
     try {
         const HTTP_PORT = 8080;
         const WS_PORT = 9222; 
+        const sshConfig = {
+            host: process.env.PW_DEVSERVER_SSH_HOST,
+            port: Number(process.env.PW_DEVSERVER_SSH_PORT || 22),
+            username: process.env.PW_DEVSERVER_SSH_USER,
+            password: process.env.PW_DEVSERVER_SSH_PASSWORD
+        };
+
+        if (!sshConfig.host || !sshConfig.username || !sshConfig.password) {
+            throw new Error('Missing SSH config. Set PW_DEVSERVER_SSH_HOST, PW_DEVSERVER_SSH_USER, and PW_DEVSERVER_SSH_PASSWORD.');
+        }
 
         // 1. Start Playwright on port 8081
         console.log('Launching Playwright browser server...');
@@ -88,12 +98,7 @@ async function startRemoteServer() {
                 remoteChannel.on('error', () => localSocket.end());
             });
 
-            conn.connect({
-                host: '10.83.32.69',
-                port: 22,
-                username: 'pengxie',
-                password: '!QAZ2wsx202604' 
-            });
+            conn.connect(sshConfig);
         });
 
     } catch (error) {
@@ -102,4 +107,3 @@ async function startRemoteServer() {
 }
 
 startRemoteServer();
-

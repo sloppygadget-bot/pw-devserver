@@ -1,1 +1,6 @@
 gittoken*
+node_modules/
+npm-debug.log*
+.DS_Store
+demo/pet-store/pet-store.sqlite
+demo/pet-store/test-results/
